@@ -19,11 +19,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--preset", choices=sorted(PRESETS), default=None)
     parser.add_argument("--task-pack", default=None, help="Optional context pack path.")
     parser.add_argument("--out-dir", default=None)
+    parser.add_argument("--context-dir", default=None, help="Optional Scientific Context directory.")
     parser.add_argument("--repo-root", default=None)
     parser.add_argument("--evo-root", default=None)
     parser.add_argument("--env-manager", choices=["uv", "none"], default=None)
     parser.add_argument("--launch-evomaster", action="store_true")
     parser.add_argument("--worker-goal", default=None)
+    parser.add_argument("--worker-id", default="worker_0", help="Subdirectory under workers/ for this EvoMaster run.")
     parser.add_argument("--agent", default="minimal")
     parser.add_argument("--llm-alias", default="openai")
     parser.add_argument("--timeout-seconds", type=int, default=600)
@@ -41,14 +43,22 @@ def main(argv: list[str] | None = None) -> int:
 
     repo_root = Path(args.repo_root).resolve() if args.repo_root else Path(__file__).resolve().parents[1]
     out_dir = Path(args.out_dir).resolve() if args.out_dir else repo_root / "runs" / "santa_v2"
+    context_dir = Path(args.context_dir).resolve() if args.context_dir else None
     task_pack = Path(args.task_pack).resolve() if args.task_pack else None
-    runtime = Runtime(repo_root=repo_root, task_text=task_text, out_dir=out_dir, task_pack_path=task_pack, env_manager=args.env_manager)
+    runtime = Runtime(
+        repo_root=repo_root,
+        task_text=task_text,
+        out_dir=out_dir,
+        task_pack_path=task_pack,
+        env_manager=args.env_manager,
+        context_dir=context_dir,
+    )
     context = runtime.prepare()
 
     report = None
     if args.launch_evomaster:
         goal = args.worker_goal or "Try a simple robust baseline and produce the required artifacts."
-        request = runtime.make_worker_request(goal=goal, agent=args.agent)
+        request = runtime.make_worker_request(goal=goal, agent=args.agent, worker_id=args.worker_id)
         evo_root = Path(args.evo_root).resolve() if args.evo_root else repo_root / "EvoMaster"
         report = runtime.launch_worker(
             request,
@@ -62,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Santa v2 {mode}: {out_dir}")
     print(f"Task pack: {context.task_pack_id}")
     if args.launch_evomaster:
-        print(f"Worker: worker_0 backend=evomaster agent={args.agent}")
+        print(f"Worker: {args.worker_id} backend=evomaster agent={args.agent}")
     if report:
         metric = report.score.metric if report.score else None
         print(f"Worker report: {report.status} metric={metric}")

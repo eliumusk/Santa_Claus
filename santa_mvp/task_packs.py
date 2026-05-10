@@ -71,4 +71,8 @@ def infer_task_pack(task_text: str, repo_root: Path) -> Path | None:
     text = task_text.lower()
     if "detecting-insults" in text or "insults-in-social" in text:
         return repo_root / "task_packs" / "detecting-insults" / "task.yaml"
+    if "bgc" in text and "discovery" in text:
+        return repo_root / "task_packs" / "bgc-discovery" / "task.yaml"
+    if "bgc_discovery" in text.replace(" ", "_").replace("-", "_"):
+        return repo_root / "task_packs" / "bgc-discovery" / "task.yaml"
     return None

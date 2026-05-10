@@ -1,0 +1,22 @@
+id: bgc-discovery-mvp
+kind: research
+description: BGC discovery MVP — public genome FASTA only; oracle labels stay main-agent-only.
+
+resources:
+  - id: public_data
+    kind: dataset
+    role: public_sequences
+    path: data/BGC_discovery/fna
+    approved: true
+
+environment:
+  manager: uv
+  packages:
+    - numpy
+    - scipy
+    - scikit-learn
+
+constraints:
+  - Do not use ground_truth.json or any private oracle labels; they are not in public_data.
+  - CPU-only; sklearn-style baselines (k-mer / window features, linear models, forests).
+  - No ESM, Evo2, GPU foundation embeddings.

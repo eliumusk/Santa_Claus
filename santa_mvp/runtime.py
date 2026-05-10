@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .context import append_worker_to_run_log, ensure_scientific_context, with_scientific_context_resource
 from .envs import prepare_environment
 from .protocol import EnvironmentSpec, ResourceManifest, RunContext, TaskBrief, WorkerReport, WorkerRequest, write_json
 from .reports import write_final_report, write_worker_report
@@ -26,10 +27,12 @@ class Runtime:
         out_dir: Path,
         task_pack_path: Path | None = None,
         env_manager: str | None = None,
+        context_dir: Path | None = None,
     ) -> None:
         self.repo_root = repo_root.resolve()
         self.task = TaskBrief(text=task_text)
         self.out_dir = out_dir.resolve()
+        self.context_dir = context_dir.resolve() if context_dir else self.out_dir / "scientific_context"
         inferred = task_pack_path or infer_task_pack(task_text, self.repo_root)
         self.task_pack: TaskPack | None = load_task_pack(inferred) if inferred else None
         self.env_manager = env_manager
@@ -38,7 +41,9 @@ class Runtime:
 
     def prepare(self) -> RunContext:
         self.out_dir.mkdir(parents=True, exist_ok=True)
-        resources = self.task_pack.resources if self.task_pack else ResourceManifest()
+        ensure_scientific_context(self.context_dir, self.task.text)
+        base_resources = self.task_pack.resources if self.task_pack else ResourceManifest()
+        resources = with_scientific_context_resource(base_resources, self.context_dir)
         environment = self.task_pack.environment if self.task_pack else EnvironmentSpec()
         if self.env_manager:
             environment = replace(environment, manager=self.env_manager)
@@ -111,5 +116,6 @@ class Runtime:
             report = replace(report, score=score)
         self.reports.append(report)
         write_worker_report(paths["worker_dir"] / "worker_report.json", report)
+        append_worker_to_run_log(self.context_dir, report)
         write_final_report(self.out_dir, context, self.reports)
         return report

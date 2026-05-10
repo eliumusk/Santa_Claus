@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .context import render_context_excerpt, scientific_context_dir
 from .protocol import EnvironmentSpec, ResourceManifest, TaskBrief, WorkerReport, WorkerRequest, write_json
 
 
@@ -88,6 +89,8 @@ def render_worker_prompt(task: TaskBrief, request: WorkerRequest, manifest: Reso
                 path = repo_root / path
             if path.exists():
                 description = path.read_text(encoding="utf-8", errors="replace")[:6000]
+    context_dir = scientific_context_dir(manifest)
+    context_excerpt = render_context_excerpt(context_dir) if context_dir else "(No scientific context provided.)"
     return f"""# Santa Worker Request
 
 ## User Task
@@ -98,6 +101,9 @@ def render_worker_prompt(task: TaskBrief, request: WorkerRequest, manifest: Reso
 
 ## Resources
 {os.linesep.join(resources)}
+
+## Scientific Context Excerpt
+{context_excerpt}
 
 ## Contract
 - Work only with public/approved resources unless a resource is explicitly marked for grading by the orchestrator.
